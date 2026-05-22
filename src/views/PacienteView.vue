@@ -4,7 +4,7 @@
       
       <header class="text-center mb-8 mt-4">
         <h1 class="text-3xl font-black tracking-tight text-blue-600 flex items-center justify-center gap-2">
-          <span>🚙</span> Waze da Saúde
+          <span></span> Waze da Saúde
         </h1>
         <p class="text-sm text-slate-500 mt-1">Fuja das filas, gerencie seu atendimento</p>
       </header>
@@ -46,13 +46,8 @@
           </div>
 
           <div class="mb-4">
-            <button 
-              @click="carregarUnidadesManualmente"
-              :disabled="loading"
-              class="w-full flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-900 text-white p-3 rounded-xl font-bold transition-all text-sm shadow-sm"
-            >
-              <span>🔍</span> Buscar Unidades de Saúde
-            </button>
+           
+              
           </div>
 
           <div class="mt-6 space-y-3">
