@@ -45,11 +45,6 @@
             <span>⚠️</span> {{ erro }}
           </div>
 
-          <div class="mb-4">
-           
-              
-          </div>
-
           <div class="mt-6 space-y-3">
             <div class="flex justify-between items-center border-b border-slate-100 pb-2">
               <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Unidades Disponíveis</p>
@@ -62,7 +57,7 @@
             </div>
 
             <div v-if="!loading && ubsProximas.length === 0" class="text-center py-8 text-slate-400 text-sm">
-              Clique no botão acima para buscar as unidades de saúde.
+              Nenhuma unidade de saúde encontrada na sua região.
             </div>
 
             <div 
@@ -207,7 +202,7 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import * as api from '../services/api';
 
-const nomeCliente = ref(''); // Nova reatividades para o nome
+const nomeCliente = ref('');
 const cpf = ref('');
 const loading = ref(false);
 const erro = ref('');
@@ -215,7 +210,7 @@ const ubsProximas = ref([]);
 const minhaFicha = ref(null);
 const posicaoFila = ref(0);
 
-const unidadeSelecionadaParaConfirmar = ref(null);
+const unidadeselecionadaParaConfirmar = ref(null);
 
 let intervalId = null;
 let localizacaoIntervalId = null;
@@ -227,34 +222,32 @@ function getOcupacaoStyle(taxa) {
   return { borderLeft: '6px solid #10b981', backgroundColor: '#f0fdf4' };
 }
 
-// Gatilho acionado pelo botão de busca manual
-async function carregarUnidadesManualmente() {
-  loading.value = true;
-  erro.value = '';
-  await carregarUnidadesAutomaticamente();
-  loading.value = false;
-}
-
+// Modificado para carregar de forma totalmente assíncrona respeitando o ciclo de vida
 async function carregarUnidadesAutomaticamente() {
   if (minhaFicha.value) return;
   
   if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        try {
-          const res = await api.getUbsProximas(position.coords.latitude, position.coords.longitude);
-          ubsProximas.value = res.data || [];
-        } catch (e) {
-          console.error("Falha na API de geolocalização, usando padrão:", e);
+    // Transformamos o callback da geolocalização em uma Promise para conseguir usar await de forma correta
+    await new Promise((resolve) => {
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          try {
+            const res = await api.getUbsProximas(position.coords.latitude, position.coords.longitude);
+            ubsProximas.value = res.data || [];
+          } catch (e) {
+            console.error("Falha na API de geolocalização, usando padrão:", e);
+            await executarFiltroPadrao();
+          }
+          resolve();
+        },
+        async (error) => {
+          console.warn("Permissão de localização negada ou indisponível. Usando coordenadas padrão.");
           await executarFiltroPadrao();
-        }
-      },
-      async (error) => {
-        console.warn("Permissão de localização negada ou indisponível. Usando coordenadas padrão.");
-        await executarFiltroPadrao();
-      },
-      { timeout: 5000 }
-    );
+          resolve();
+        },
+        { timeout: 5000 }
+      );
+    });
   } else {
     await executarFiltroPadrao();
   }
@@ -321,8 +314,6 @@ async function confirmarCheckIn() {
   const unidadeId = unidadeSelecionadaParaConfirmar.value.idUnidade || unidadeSelecionadaParaConfirmar.value.id;
   
   try {
-    // ENVIANDO O CPF E O NOME AGORA PARA O SEU MÉTODO DE CHECKIN
-    // Nota: Certifique-se de que seu arquivo api.js aceita o parâmetro nome na chamada api.checkIn(cpf, nome, unidadeId)
     const res = await api.checkIn(cpf.value, nomeCliente.value, unidadeId);
     minhaFicha.value = res.data;
     ubsProximas.value = [];
@@ -398,10 +389,12 @@ function pararPolling() {
   }
 }
 
+// CORREÇÃO: Garante o fluxo assíncrono correto no carregamento inicial da página
 onMounted(async () => {
   loading.value = true;
   const temFichaAtiva = await verificarFichaAtivaNoCarregamento();
   
+  // Agora o onMounted aguarda o carregamento terminar de verdade antes de desligar o loading
   await carregarUnidadesAutomaticamente();
   
   if (!temFichaAtiva) {
