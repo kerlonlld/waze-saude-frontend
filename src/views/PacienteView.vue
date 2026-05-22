@@ -210,7 +210,7 @@ const ubsProximas = ref([]);
 const minhaFicha = ref(null);
 const posicaoFila = ref(0);
 
-const unidadeselecionadaParaConfirmar = ref(null);
+const unidadeSelecionadaParaConfirmar = ref(null);
 
 let intervalId = null;
 let localizacaoIntervalId = null;
@@ -222,12 +222,11 @@ function getOcupacaoStyle(taxa) {
   return { borderLeft: '6px solid #10b981', backgroundColor: '#f0fdf4' };
 }
 
-// Modificado para carregar de forma totalmente assíncrona respeitando o ciclo de vida
+// CORREÇÃO: Função assíncrona robusta estruturada com Promises
 async function carregarUnidadesAutomaticamente() {
   if (minhaFicha.value) return;
   
   if (navigator.geolocation) {
-    // Transformamos o callback da geolocalização em uma Promise para conseguir usar await de forma correta
     await new Promise((resolve) => {
       navigator.geolocation.getCurrentPosition(
         async (position) => {
@@ -241,7 +240,7 @@ async function carregarUnidadesAutomaticamente() {
           resolve();
         },
         async (error) => {
-          console.warn("Permissão de localização negada ou indisponível. Usando coordenadas padrão.");
+          console.warn("Permissão de localização negada. Usando coordenadas padrão.");
           await executarFiltroPadrao();
           resolve();
         },
@@ -279,7 +278,7 @@ async function verificarFichaAtivaNoCarregamento() {
         return true;
       }
     } catch (err) {
-      console.log("Nenhuma ficha ativa em andamento no banco.");
+      console.log("Nenhuma ficha ativa em andamento.");
     }
   }
   return false;
@@ -389,12 +388,12 @@ function pararPolling() {
   }
 }
 
-// CORREÇÃO: Garante o fluxo assíncrono correto no carregamento inicial da página
+// CORREÇÃO: Controle correto do estado de 'loading' no ciclo onMounted
 onMounted(async () => {
   loading.value = true;
   const temFichaAtiva = await verificarFichaAtivaNoCarregamento();
   
-  // Agora o onMounted aguarda o carregamento terminar de verdade antes de desligar o loading
+  // Agora o sistema espera a API responder antes de sumir com o loading
   await carregarUnidadesAutomaticamente();
   
   if (!temFichaAtiva) {
